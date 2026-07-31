@@ -1,6 +1,6 @@
 use crate::models::cell::{self, CellFileEditCount};
 use anyhow::Result;
-use chrono::{Duration, NaiveDateTime, Months};
+use chrono::{Duration, Months, NaiveDateTime};
 use sqlx::postgres::PgPoolOptions;
 use std::{collections::HashMap, env, str::FromStr};
 use tokio::fs::File;
@@ -59,7 +59,9 @@ pub async fn dump_cell_edit_counts_over_time(
                 .await?;
         for x in -77..75 {
             for y in -50..44 {
-                let count: Option<&CellFileEditCount> = counts.iter().find(|c| c.x.unwrap() == x && c.y.unwrap() == y);
+                let count: Option<&CellFileEditCount> = counts
+                    .iter()
+                    .find(|c| c.x.unwrap() == x && c.y.unwrap() == y);
                 let count = count.map(|c| c.count).unwrap_or(Some(0)).unwrap();
                 debug!(x = x, y = y, count = count, "read cell edit count");
                 cell_file_edit_counts.insert(format!("{},{}", x, y), count);
@@ -77,7 +79,8 @@ pub async fn dump_cell_edit_counts_over_time(
             file_name
         );
         let mut file = File::create(&file_name).await?;
-        file.write_all(serde_json::to_string(&cell_file_edit_counts)?.as_bytes()).await?;
+        file.write_all(serde_json::to_string(&cell_file_edit_counts)?.as_bytes())
+            .await?;
 
         current_date = next_date;
         i += 1;

@@ -125,7 +125,27 @@ pub async fn update(
                 let mod_span = info_span!("mod", name = ?&db_mod.name, id = &db_mod.nexus_mod_id);
                 let _mod_span = mod_span.enter();
                 let files_resp =
-                    nexus_api::files::get(&client, game_name, db_mod.nexus_mod_id).await?;
+                    nexus_api::files::get(&client, game_name, db_mod.nexus_mod_id).await;
+                if let Err(err) = &files_resp {
+                    if let Some(reqwest_err) = err.downcast_ref::<reqwest::Error>() {
+                        // Mods that are unpublished or hidden (403), deleted (404), or removed
+                        // (410) will never return a file list, so mark the mod as processed and
+                        // skip it. It will be picked up again once the author publishes it and
+                        // nexus bumps the mod's last update date.
+                        if matches!(
+                            reqwest_err.status(),
+                            Some(StatusCode::FORBIDDEN | StatusCode::NOT_FOUND | StatusCode::GONE)
+                        ) {
+                            warn!(
+                                status = ?reqwest_err.status(),
+                                "failed to get files for mod, skipping mod"
+                            );
+                            game_mod::update_last_updated_files_at(pool, db_mod.id).await?;
+                            continue;
+                        }
+                    }
+                }
+                let files_resp = files_resp?;
 
                 debug!(duration = ?files_resp.wait, "sleeping");
                 sleep(files_resp.wait).await;

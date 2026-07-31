@@ -48,4 +48,3 @@ pub async fn get_id_by_name(pool: &sqlx::Pool<sqlx::Postgres>, name: &str) -> Re
         .await
         .context("Failed to fetch game id by name")
 }
-

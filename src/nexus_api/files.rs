@@ -1,6 +1,6 @@
 use anyhow::{anyhow, Result};
 use chrono::NaiveDateTime;
-use reqwest::Client;
+use reqwest::{Client, StatusCode};
 use serde_json::Value;
 use std::{env, time::Duration};
 use tracing::{info, instrument};
@@ -39,10 +39,17 @@ pub async fn get(client: &Client, game_name: &str, nexus_mod_id: i32) -> Result<
         {
             Ok(res) => match res.error_for_status() {
                 Ok(res) => res,
-                Err(err) => {
-                    warn_and_sleep("files::get", anyhow!(err), attempt).await;
-                    continue;
-                }
+                Err(err) => match err.status() {
+                    // Permanent client errors (e.g. 403 unpublished or hidden mod, 404 deleted
+                    // mod) will never succeed on retry; return the error now.
+                    Some(StatusCode::FORBIDDEN | StatusCode::NOT_FOUND | StatusCode::GONE) => {
+                        return Err(anyhow!(err));
+                    }
+                    _ => {
+                        warn_and_sleep("files::get", anyhow!(err), attempt).await;
+                        continue;
+                    }
+                },
             },
             Err(err) => {
                 warn_and_sleep("files::get", anyhow!(err), attempt).await;
