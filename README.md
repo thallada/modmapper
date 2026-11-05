@@ -69,6 +69,13 @@ For these scripts to run successfully you will need to install rclone and setup 
 - `BACKUP_SERVER_REMOTE`
 - `BACKUP_SERVER_BUCKET`
 
+`backup.sh` backs up the `plugins` directory with [`restic`](https://restic.net), which only reads and uploads plugins that are new since the previous run. Create a repository with `restic -r <repo> init` and define these variables in `.env`:
+
+- `RESTIC_PASSWORD_FILE`: path to the file containing the restic repository password
+- `PLUGINS_RESTIC_REPO`: restic repository for plugins (e.g. `sftp:user@host:/backups/modmapper-plugins`)
+
+Restore a single mod's plugins with `restic -r <repo> restore latest --target /tmp/restore --include plugins/skyrimspecialedition/<mod_id>`, or browse all snapshots with `restic -r <repo> mount /mnt/restic`.
+
 ## Healthchecks.io Monitoring
 
 The scripts are monitored via [healthchecks.io](https://healthchecks.io). It is free to set up, create an account and add a new check for each script with these slugs:
